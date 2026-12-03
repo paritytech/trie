@@ -45,8 +45,7 @@ where
 {
 	/// Load the given value.
 	///
-	/// This will access the `db` if the value is not already in memory, but then it will put it
-	/// into the given `cache` as `NodeOwned::Value`.
+	/// This will access the `db` if the value is not already in memory.
 	///
 	/// Returns the bytes representing the value.
 	fn load_value(
@@ -87,8 +86,8 @@ where
 
 	/// Load the given value.
 	///
-	/// This will access the `db` if the value is not already in memory, but then it will put it
-	/// into the given `cache` as `NodeOwned::Value`.
+	/// This will access the `db` if the value is not already in the given `cache`, but then it will
+	/// put it into the `cache`.
 	///
 	/// Returns the bytes representing the value and its hash.
 	fn load_owned_value(
@@ -108,20 +107,14 @@ where
 				Ok((value.clone(), hash))
 			},
 			ValueOwned::Node(hash) => {
-				let node = cache.get_or_insert_node(hash, &mut || {
-					let value = db
-						.get(&hash, prefix)
-						.ok_or_else(|| Box::new(TrieError::IncompleteDatabase(hash)))?;
+				let value = cache
+					.get_or_insert_value(hash, &mut || {
+						let value = db
+							.get(&hash, prefix)
+							.ok_or_else(|| Box::new(TrieError::IncompleteDatabase(hash)))?;
 
-					Ok(NodeOwned::Value(value.into(), hash))
-				})?;
-
-				let value = node
-					.data()
-					.expect(
-						"We are caching a `NodeOwned::Value` for a value node \
-						hash and this cached node has always data attached; qed",
-					)
+						Ok(value.into())
+					})?
 					.clone();
 
 				if let Some(recorder) = recorder {
@@ -341,13 +334,6 @@ where
 						self.record(|| TrieAccess::NonExisting { full_key });
 
 						return Ok(None)
-					},
-					NodeOwned::Value(_, _) => {
-						unreachable!(
-							"`NodeOwned::Value` can not be reached by using the hash of a node. \
-							 `NodeOwned::Value` is only constructed when loading a value into memory, \
-							 which needs to have a different hash than any node; qed",
-						)
 					},
 				};
 
@@ -715,13 +701,6 @@ where
 						self.record(|| TrieAccess::NonExisting { full_key });
 
 						return Ok(None)
-					},
-					NodeOwned::Value(_, _) => {
-						unreachable!(
-							"`NodeOwned::Value` can not be reached by using the hash of a node. \
-							 `NodeOwned::Value` is only constructed when loading a value into memory, \
-							 which needs to have a different hash than any node; qed",
-						)
 					},
 				};
 

@@ -1117,6 +1117,7 @@ pub struct TestTrieCache<L: TrieLayout> {
 	/// In a real implementation we need to make sure that this is unique per trie root.
 	value_cache: HashMap<Vec<u8>, trie_db::CachedValue<TrieHash<L>>>,
 	node_cache: HashMap<TrieHash<L>, NodeOwned<TrieHash<L>>>,
+	hashed_value_cache: HashMap<TrieHash<L>, trie_db::Bytes>,
 }
 
 impl<L: TrieLayout> TestTrieCache<L> {
@@ -1125,15 +1126,20 @@ impl<L: TrieLayout> TestTrieCache<L> {
 		self.value_cache.clear();
 	}
 
-	/// Clear the node cache.
+	/// Clear the node cache, including the values cached by their hash.
 	pub fn clear_node_cache(&mut self) {
 		self.node_cache.clear();
+		self.hashed_value_cache.clear();
 	}
 }
 
 impl<L: TrieLayout> Default for TestTrieCache<L> {
 	fn default() -> Self {
-		Self { value_cache: Default::default(), node_cache: Default::default() }
+		Self {
+			value_cache: Default::default(),
+			node_cache: Default::default(),
+			hashed_value_cache: Default::default(),
+		}
 	}
 }
 
@@ -1166,6 +1172,21 @@ impl<L: TrieLayout> trie_db::TrieCache<L::Codec> for TestTrieCache<L> {
 
 	fn get_node(&mut self, hash: &TrieHash<L>) -> Option<&NodeOwned<TrieHash<L>>> {
 		self.node_cache.get(hash)
+	}
+
+	fn get_or_insert_value(
+		&mut self,
+		hash: TrieHash<L>,
+		fetch_value: &mut dyn FnMut() -> trie_db::Result<
+			trie_db::Bytes,
+			TrieHash<L>,
+			trie_db::CError<L>,
+		>,
+	) -> trie_db::Result<&trie_db::Bytes, TrieHash<L>, trie_db::CError<L>> {
+		match self.hashed_value_cache.entry(hash) {
+			Entry::Occupied(e) => Ok(e.into_mut()),
+			Entry::Vacant(e) => Ok(e.insert((*fetch_value)()?)),
+		}
 	}
 }
 
