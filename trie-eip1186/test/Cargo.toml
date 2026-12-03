@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 trie-eip1186 = { path = "..", version = "0.5.0"}
-trie-db = { path = "../../trie-db", version = "0.33.0"}
+trie-db = { path = "../../trie-db", version = "0.34.0"}
 hash-db = { path = "../../hash-db", version = "0.17.0"}
-reference-trie = { path = "../../test-support/reference-trie", version = "0.30.0" }
+reference-trie = { path = "../../test-support/reference-trie", version = "0.31.0" }
 memory-db = { path = "../../memory-db", version = "0.35.0" }
