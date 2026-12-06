@@ -4,7 +4,7 @@ The format is based on [Keep a Changelog].
 
 [Keep a Changelog]: http://keepachangelog.com/en/1.0.0/
 
-## [0.34.0] - 2026-12-04
+## [0.34.0] - 2026-12-06
 - Breaking: Add `TrieCache::get_or_insert_value` to cache values separately from nodes and remove
   `NodeOwned::Value`.
 
