@@ -1208,3 +1208,61 @@ fn test_trie_nodes_recorded_internal<T: TrieLayout>() {
 		}
 	}
 }
+
+#[test]
+fn value_with_same_hash_as_node_in_cache() {
+	type T = HashedValueNoExtThreshold<1>;
+	type Db = MemoryDB<<T as TrieLayout>::Hash, HashKey<<T as TrieLayout>::Hash>, DBValue>;
+
+	let mut memdb = Db::default();
+	let mut root = Default::default();
+	{
+		let mut t = TrieDBMutBuilder::<T>::new(&mut memdb, &mut root).build();
+		t.insert(b"A", &[1; 64]).unwrap();
+		t.insert(b"B", &[2; 64]).unwrap();
+	}
+
+	// A value that is byte-identical to the root node of the first trie shares its hash.
+	let root_node = memdb.get(&root, EMPTY_PREFIX).unwrap();
+	let mut value_root = Default::default();
+	{
+		let mut t = TrieDBMutBuilder::<T>::new(&mut memdb, &mut value_root).build();
+		t.insert(b"X", &root_node).unwrap();
+	}
+
+	for value_first in [true, false] {
+		let mut reads =
+			[(value_root, &b"X"[..], root_node.clone()), (root, &b"A"[..], vec![1; 64])];
+		if !value_first {
+			reads.reverse();
+		}
+
+		let mut cache = TestTrieCache::<T>::default();
+		for (root, key, value) in &reads {
+			let trie = TrieDBBuilder::<T>::new(&memdb, root).with_cache(&mut cache).build();
+			assert_eq!(Some(value.clone()), trie.get(key).unwrap());
+		}
+
+		// The node and the value are both served from the cache.
+		cache.clear_value_cache();
+		let empty_db = Db::default();
+		for (root, key, value) in &reads {
+			let trie = TrieDBBuilder::<T>::new(&empty_db, root).with_cache(&mut cache).build();
+			assert_eq!(Some(value.clone()), trie.get(key).unwrap());
+			assert!(trie.lookup_first_descendant(key).unwrap().is_some());
+		}
+
+		// `TrieDBMut` reads the cached node and caches the value under the same hash.
+		let mut new_root = root;
+		{
+			let mut t = TrieDBMutBuilder::<T>::from_existing(&mut memdb, &mut new_root)
+				.with_cache(&mut cache)
+				.build();
+			t.insert(b"C", &root_node).unwrap();
+		}
+		cache.clear_value_cache();
+		let trie = TrieDBBuilder::<T>::new(&memdb, &new_root).with_cache(&mut cache).build();
+		assert_eq!(Some(root_node.clone()), trie.get(b"C").unwrap());
+		assert_eq!(Some(vec![2; 64]), trie.get(b"B").unwrap());
+	}
+}

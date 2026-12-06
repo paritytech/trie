@@ -475,8 +475,6 @@ impl<L: TrieLayout> Node<L> {
 
 				Node::NibbledBranch(k.into(), children, val.as_ref().map(Into::into))
 			},
-			NodeOwned::Value(_, _) =>
-				unreachable!("`NodeOwned::Value` can only be returned for the hash of a value."),
 		}
 	}
 
@@ -2160,19 +2158,13 @@ where
 		if let Some(cache) = self.core.cache.as_mut() {
 			let value = value.into();
 
-			// `get_or_insert` should always return `Ok`, but be safe.
-			let value = if let Ok(value) = cache
-				.get_or_insert_node(hash, &mut || Ok(NodeOwned::Value(value.clone(), hash)))
-				.map(|n| n.data().cloned())
-			{
-				value
-			} else {
-				None
+			// `get_or_insert_value` should always return `Ok`, but be safe.
+			let value = match cache.get_or_insert_value(hash, &mut || Ok(value.clone())) {
+				Ok(value) => value.clone(),
+				Err(_) => return,
 			};
 
-			if let Some(value) = value {
-				cache.cache_value_for_key(full_key, (value, hash).into())
-			}
+			cache.cache_value_for_key(full_key, (value, hash).into())
 		}
 	}
 

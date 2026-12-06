@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog].
 
 [Keep a Changelog]: http://keepachangelog.com/en/1.0.0/
 
+## [0.34.0] - 2026-12-06
+- Breaking: Add `TrieCache::get_or_insert_value` to cache values separately from nodes and remove
+  `NodeOwned::Value`.
+
 ## [0.33.0] - 2026-11-24
 - Fix `TrieDBMut::remove` of a key that does not exist but is a strict prefix of a stored key:
   it no longer panics or deletes the stored key's value. [#249](https://github.com/paritytech/trie/pull/249)

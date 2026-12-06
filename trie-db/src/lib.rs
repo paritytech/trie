@@ -724,6 +724,19 @@ pub trait TrieCache<NC: NodeCodec> {
 
 	/// Get the [`NodeOwned`] that corresponds to the given `hash`.
 	fn get_node(&mut self, hash: &NC::HashOut) -> Option<&NodeOwned<NC::HashOut>>;
+
+	/// Get or insert a value.
+	///
+	/// The cache implementation should look up based on the given `hash` if the value is already
+	/// known. If the value is not yet known, the given `fetch_value` function can be used to fetch
+	/// the particular value.
+	///
+	/// Returns the value or an error that happened on fetching the value.
+	fn get_or_insert_value(
+		&mut self,
+		hash: NC::HashOut,
+		fetch_value: &mut dyn FnMut() -> Result<Bytes, NC::HashOut, NC::Error>,
+	) -> Result<&Bytes, NC::HashOut, NC::Error>;
 }
 
 /// A container for storing bytes.
